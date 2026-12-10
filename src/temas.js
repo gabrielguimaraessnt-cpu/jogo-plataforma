@@ -1,6 +1,6 @@
 // Temas visuais de cada mundo: céu, luz, chão, enfeites das laterais e cenário do fundo.
 import * as THREE from 'three';
-import { toon, brilho, malha, contornar, textura, salpicar, aleatorio, caixaArredondada, texturaTexto, desenharFlor } from './estilo3d.js';
+import { toon, brilho, malha, contornar, textura, salpicar, aleatorio, caixaArredondada, texturaTexto, desenharFlor, compactar } from './estilo3d.js';
 import { criarPinheiro, criarPessoa, criarPudim, criarFlor } from './modelos/itens.js';
 import { criarMaquininha } from './modelos/inimigos.js';
 import { VILAO } from './config.js';
@@ -1406,20 +1406,284 @@ TEMAS.dindin = {
 };
 
 // ---------- Jardim das Flores ----------
-function tulipa(rnd, cor) {
-  const g = new THREE.Group();
-  const h = 1.2 + rnd() * 1.6;
-  g.add(malha(new THREE.CylinderGeometry(0.05, 0.07, h, 6), toon(0x2d6a4f), 0, h / 2, 0));
-  const folha = malha(new THREE.SphereGeometry(0.3, 8, 6), toon(0x40916c), 0.12, h * 0.3, 0);
-  folha.scale.set(0.35, 1.4, 0.15);
-  folha.rotation.z = -0.4;
-  g.add(folha);
-  const c = toon(cor);
-  for (let i = 0; i < 3; i++) {
-    const p = malha(new THREE.SphereGeometry(0.24, 10, 8), c, Math.cos(i * 2.1) * 0.09, h + 0.18, Math.sin(i * 2.1) * 0.09);
-    p.scale.set(0.75, 1.3, 0.75);
-    g.add(p);
+// Ipês (amarelo, rosa, roxo e branco), cerejeiras, roseiras, canteiros de tulipas, hortênsias,
+// margaridas, lavanda e girassóis. As árvores soltam pétalas e forram o chão em volta.
+
+const CORES_ARVORE = {
+  ipeAmarelo: { flores: [0xffd60a, 0xffc300, 0xffe066, 0xfff3b0], tronco: 0x5e3b25, forma: 'guarda-chuva', chao: '#ffd60a' },
+  ipeRosa:    { flores: [0xff70a6, 0xff99c8, 0xe56b9f, 0xffc2d9], tronco: 0x5e3b25, forma: 'guarda-chuva', chao: '#ff70a6' },
+  ipeRoxo:    { flores: [0xb47ee5, 0x9d4edd, 0xc77dff, 0xe0c3fc], tronco: 0x4f3424, forma: 'guarda-chuva', chao: '#b47ee5' },
+  ipeBranco:  { flores: [0xffffff, 0xfdf6ff, 0xf3e8ff, 0xfff8e7], tronco: 0x6b4a33, forma: 'guarda-chuva', chao: '#ffffff' },
+  cerejeira:  { flores: [0xffc8dd, 0xffafcc, 0xffe5ec, 0xffb3c6, 0xff8fab], tronco: 0x3f2a2b, forma: 'redonda', chao: '#ffafcc' },
+};
+
+const texPetalasChao = new Map();
+function petalasNoChao(cor) {
+  if (!texPetalasChao.has(cor)) {
+    texPetalasChao.set(cor, textura(128, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      const rnd = aleatorio(cor.length * 7 + 3);
+      for (let i = 0; i < 140; i++) {
+        const x = rnd() * w, y = rnd() * h;
+        const d = Math.hypot(x - w / 2, y - h / 2) / (w / 2);
+        if (d > 1 || rnd() < d * 0.8) continue; // mais pétalas perto do tronco
+        c.fillStyle = cor; c.globalAlpha = 0.75 + rnd() * 0.25;
+        c.beginPath(); c.ellipse(x, y, 3.5, 2, rnd() * Math.PI, 0, Math.PI * 2); c.fill();
+      }
+      c.globalAlpha = 1;
+    }, { suave: true }));
   }
+  return texPetalasChao.get(cor);
+}
+
+const matTapete = new Map(), matPetala = new Map();
+function materialTapete(cor) {
+  if (!matTapete.has(cor)) matTapete.set(cor, new THREE.MeshLambertMaterial({ map: petalasNoChao(cor), transparent: true, alphaTest: 0.3, depthWrite: false }));
+  return matTapete.get(cor);
+}
+
+const geoPetalaCaindo = new THREE.PlaneGeometry(0.12, 0.08);
+const geoBola = new THREE.IcosahedronGeometry(1, 1);
+
+// Árvore florida: tronco, galhos abertos e copa feita de cachos de flores.
+function arvoreFlorida(rnd, tipo = 'ipeAmarelo', tamanho = 1) {
+  const e = CORES_ARVORE[tipo];
+  const g = new THREE.Group();
+  const s = tamanho * (0.85 + rnd() * 0.45);
+  const madeira = toon(e.tronco);
+  const h = (e.forma === 'redonda' ? 1.8 : 2.4) * s;
+  const tronco = malha(new THREE.CylinderGeometry(0.15 * s, 0.27 * s, h, 7), madeira, 0, h / 2, 0);
+  tronco.rotation.z = (rnd() - 0.5) * 0.12;
+  g.add(tronco);
+  const topo = new THREE.Vector3(0, h, 0);
+  const pontas = [topo.clone().add(new THREE.Vector3(0, 0.5 * s, 0))];
+  const nGalhos = 4 + Math.floor(rnd() * 2);
+  const cima = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < nGalhos; i++) {
+    const a = (i / nGalhos) * Math.PI * 2 + rnd() * 0.6;
+    const incl = (e.forma === 'redonda' ? 0.55 : 0.85) + rnd() * 0.25;
+    const comp = (e.forma === 'redonda' ? 1.1 : 1.5) * s * (0.8 + rnd() * 0.4);
+    const d = new THREE.Vector3(Math.sin(incl) * Math.cos(a), Math.cos(incl), Math.sin(incl) * Math.sin(a));
+    const galho = malha(new THREE.CylinderGeometry(0.05 * s, 0.11 * s, comp, 6), madeira);
+    galho.position.copy(topo).addScaledVector(d, comp / 2);
+    galho.quaternion.setFromUnitVectors(cima, d);
+    g.add(galho);
+    pontas.push(topo.clone().addScaledVector(d, comp));
+  }
+  // copa: cachos de flores em cada ponta de galho
+  const achatar = e.forma === 'redonda' ? 0.85 : 0.62;
+  for (const p of pontas) {
+    const n = e.forma === 'redonda' ? 9 : 8;
+    for (let k = 0; k < n; k++) {
+      const r = (0.38 + rnd() * 0.3) * s;
+      const bola = malha(geoBola, toon(e.flores[Math.floor(rnd() * e.flores.length)]),
+        p.x + (rnd() - 0.5) * 1.1 * s, p.y + (rnd() - 0.3) * 0.6 * s, p.z + (rnd() - 0.5) * 1.1 * s);
+      bola.scale.set(r, r * achatar, r);
+      g.add(bola);
+    }
+  }
+  // tapete de pétalas em volta do tronco
+  const tapete = new THREE.Mesh(new THREE.CircleGeometry(2.6 * s, 20), materialTapete(e.chao));
+  tapete.rotation.x = -Math.PI / 2;
+  tapete.position.y = 0.03;
+  tapete.userData.semContorno = true;
+  g.add(tapete);
+  contornar(g, 0.015);
+  return { g, s, h, e };
+}
+
+// Pétalas caindo devagar (um desenho só por árvore).
+function petalasCaindo(arvore, rnd) {
+  const { g, s, h, e } = arvore;
+  const n = 12;
+  if (!matPetala.has(e.flores[1])) matPetala.set(e.flores[1], new THREE.MeshBasicMaterial({ color: e.flores[1], side: THREE.DoubleSide }));
+  const mat = matPetala.get(e.flores[1]);
+  compactar(g); // a árvore fica fora da junção do cenário (anima as pétalas), então junta as peças dela aqui
+  const inst = new THREE.InstancedMesh(geoPetalaCaindo, mat, n);
+  inst.frustumCulled = false;
+  const dados = Array.from({ length: n }, () => ({ x: (rnd() - 0.5) * 3 * s, z: (rnd() - 0.5) * 3 * s, f: rnd() * 10, v: 0.35 + rnd() * 0.3 }));
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), eul = new THREE.Euler(), pos = new THREE.Vector3(), um = new THREE.Vector3(1, 1, 1);
+  const altura = h + 0.8 * s;
+  const casca = new THREE.Group();
+  casca.add(g, inst);
+  casca.userData.animar = (t) => {
+    dados.forEach((d, i) => {
+      const ciclo = ((t * d.v + d.f) % altura);
+      pos.set(d.x + Math.sin(t * 1.3 + d.f) * 0.4, altura - ciclo, d.z + Math.cos(t * 1.1 + d.f) * 0.3);
+      eul.set(t * 2 + d.f, t * 1.5 + d.f, 0);
+      m.compose(pos, q.setFromEuler(eul), um);
+      inst.setMatrixAt(i, m);
+    });
+    inst.instanceMatrix.needsUpdate = true;
+  };
+  return casca;
+}
+
+function arvoreJardim(rnd, tamanho = 1) {
+  const r = rnd();
+  const tipo = r < 0.3 ? 'cerejeira' : r < 0.52 ? 'ipeAmarelo' : r < 0.72 ? 'ipeRosa' : r < 0.88 ? 'ipeRoxo' : 'ipeBranco';
+  const arvore = arvoreFlorida(rnd, tipo, tamanho);
+  return rnd() < 0.45 ? petalasCaindo(arvore, rnd) : arvore.g;
+}
+
+// Rosa com pétalas em camadas.
+function rosa(cor, tamanho = 1) {
+  const g = new THREE.Group();
+  const c = toon(cor);
+  const miolo = malha(new THREE.SphereGeometry(0.07, 10, 8), c, 0, 0.02, 0);
+  miolo.scale.set(0.8, 1.2, 0.8);
+  g.add(miolo);
+  for (const [n, raio, abre, alt] of [[4, 0.06, 0.35, 0.02], [5, 0.1, 0.7, 0.0], [6, 0.14, 1.05, -0.02]]) {
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + raio * 10;
+      const p = malha(new THREE.SphereGeometry(0.075 + raio * 0.35, 8, 6), c, Math.cos(a) * raio, alt, Math.sin(a) * raio);
+      p.scale.set(0.95, 0.85, 0.32);
+      p.rotation.y = -a + Math.PI / 2;
+      p.rotation.x = -abre;
+      g.add(p);
+    }
+  }
+  g.scale.setScalar(tamanho);
+  return g;
+}
+
+function roseira(rnd) {
+  const g = new THREE.Group();
+  const folha = toon(0x2d6a4f), folha2 = toon(0x40916c);
+  const s = 0.9 + rnd() * 0.5;
+  for (let i = 0; i < 4; i++) {
+    const b = malha(geoBola, i % 2 ? folha : folha2, (rnd() - 0.5) * 0.9 * s, (0.45 + rnd() * 0.3) * s, (rnd() - 0.5) * 0.9 * s);
+    b.scale.setScalar((0.45 + rnd() * 0.15) * s);
+    g.add(b);
+  }
+  const cores = [[0xd00000, 0xe63950], [0xff8fab, 0xffb3c6], [0xffffff, 0xfff1f5], [0xffb703, 0xffd166], [0xc9184a, 0xff4d6d]];
+  const par = cores[Math.floor(rnd() * cores.length)];
+  for (let i = 0; i < 9; i++) {
+    const a = rnd() * Math.PI * 2, el = rnd() * 1.2;
+    const rr = 0.62 * s;
+    const ro = rosa(par[i % 2], 1.3 + rnd() * 0.4);
+    ro.position.set(Math.cos(a) * Math.cos(el) * rr, 0.55 * s + Math.sin(el) * rr * 0.8, Math.sin(a) * Math.cos(el) * rr);
+    ro.lookAt(ro.position.clone().multiplyScalar(2).setY(ro.position.y + 1.5));
+    ro.rotateX(Math.PI / 2);
+    g.add(ro);
+  }
+  return g;
+}
+
+// Tulipa de verdade: taça de pétalas pontudas.
+const geoTaca = new THREE.LatheGeometry([[0, 0], [0.1, 0.02], [0.15, 0.09], [0.155, 0.18], [0.13, 0.27], [0.1, 0.31]].map(([r, y]) => new THREE.Vector2(r, y)), 10);
+function tulipa(rnd, cor, h = null) {
+  const g = new THREE.Group();
+  h ??= 0.7 + rnd() * 0.5;
+  const verde = toon(0x2d6a4f);
+  g.add(malha(new THREE.CylinderGeometry(0.025, 0.035, h, 5), verde, 0, h / 2, 0));
+  for (const lado of [-1, 1]) {
+    const f = malha(new THREE.SphereGeometry(0.2, 8, 6), toon(0x40916c), lado * 0.07, h * 0.3, 0);
+    f.scale.set(0.3, 1.5, 0.12);
+    f.rotation.z = -lado * 0.35;
+    g.add(f);
+  }
+  const c = toon(cor, { side: THREE.DoubleSide });
+  g.add(malha(geoTaca, c, 0, h - 0.02, 0));
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2;
+    const ponta = malha(new THREE.ConeGeometry(0.07, 0.16, 5), c, Math.cos(a) * 0.1, h + 0.33, Math.sin(a) * 0.1);
+    ponta.rotation.z = Math.cos(a) * -0.25; ponta.rotation.x = Math.sin(a) * 0.25;
+    g.add(ponta);
+  }
+  return g;
+}
+
+// Canteiro de madeira com fileiras de tulipas, como na Holanda.
+function canteiroTulipas(rnd) {
+  const g = new THREE.Group();
+  const madeira = toon(0x9c6644);
+  g.add(malha(caixaArredondada(2.6, 0.35, 1.1, 0.04), madeira, 0, 0.17, 0));
+  g.add(malha(new THREE.BoxGeometry(2.45, 0.05, 0.95), toon(0x6f4518), 0, 0.33, 0));
+  const paletas = [[0xff4d6d, 0xffd166], [0xff8fab, 0xffffff], [0xb8a1ff, 0xff8fab], [0xf77f00, 0xffd60a], [0xd00000, 0xffffff]];
+  const pal = paletas[Math.floor(rnd() * paletas.length)];
+  for (let fila = 0; fila < 3; fila++) for (let i = 0; i < 7; i++) {
+    const t = tulipa(rnd, pal[fila % 2], 0.45 + rnd() * 0.2);
+    t.position.set(-1.05 + i * 0.35 + (fila % 2) * 0.1, 0.33, -0.3 + fila * 0.3);
+    g.add(t);
+  }
+  return g;
+}
+
+function moitaTulipas(rnd) {
+  const g = new THREE.Group();
+  const cores = [0xff4d6d, 0xffd166, 0xff8fab, 0xb8a1ff, 0xffffff, 0xf77f00];
+  const cor = cores[Math.floor(rnd() * cores.length)];
+  for (let i = 0; i < 5; i++) {
+    const t = tulipa(rnd, rnd() < 0.8 ? cor : cores[Math.floor(rnd() * cores.length)]);
+    t.position.set((rnd() - 0.5) * 0.8, 0, (rnd() - 0.5) * 0.8);
+    t.scale.setScalar(1.3 + rnd() * 0.5);
+    g.add(t);
+  }
+  return g;
+}
+
+function margaridas(rnd) {
+  const g = new THREE.Group();
+  const branco = toon(0xffffff), amarelo = toon(0xffc300), verde = toon(0x40916c);
+  for (let k = 0; k < 7; k++) {
+    const f = new THREE.Group();
+    const h = 0.35 + rnd() * 0.35;
+    f.add(malha(new THREE.CylinderGeometry(0.015, 0.02, h, 4), verde, 0, h / 2, 0));
+    const cab = new THREE.Group();
+    cab.position.y = h;
+    cab.rotation.x = 0.3 + rnd() * 0.3;
+    cab.rotation.y = rnd() * Math.PI * 2;
+    f.add(cab);
+    cab.add(malha(new THREE.SphereGeometry(0.05, 8, 6), amarelo, 0, 0.02, 0));
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2;
+      const p = malha(new THREE.SphereGeometry(0.05, 6, 4), branco, Math.cos(a) * 0.09, 0, Math.sin(a) * 0.09);
+      p.scale.set(1.5, 0.2, 0.5);
+      p.rotation.y = -a;
+      cab.add(p);
+    }
+    f.position.set((rnd() - 0.5) * 1, 0, (rnd() - 0.5) * 1);
+    f.scale.setScalar(1.4);
+    g.add(f);
+  }
+  return g;
+}
+
+function hortensia(rnd) {
+  const g = new THREE.Group();
+  const folhas = toon(0x2d6a4f);
+  const base = malha(geoBola, folhas, 0, 0.45, 0);
+  base.scale.set(0.8, 0.5, 0.8);
+  g.add(base);
+  const cores = [[0x7aa9e6, 0xa9d6f5], [0xb8a1ff, 0xd8c8ff], [0xff8fab, 0xffc2d9]][Math.floor(rnd() * 3)];
+  for (let b = 0; b < 4; b++) {
+    const a = (b / 4) * Math.PI * 2 + rnd();
+    const cx = Math.cos(a) * 0.4, cz = Math.sin(a) * 0.4, cy = 0.75 + rnd() * 0.15;
+    for (let i = 0; i < 9; i++) {
+      const p = malha(geoBola, toon(cores[i % 2]), cx + (rnd() - 0.5) * 0.3, cy + (rnd() - 0.5) * 0.22, cz + (rnd() - 0.5) * 0.3);
+      p.scale.setScalar(0.09 + rnd() * 0.04);
+      g.add(p);
+    }
+  }
+  g.scale.setScalar(1.3);
+  return g;
+}
+
+function lavanda(rnd) {
+  const g = new THREE.Group();
+  const verde = toon(0x6a994e), roxo = toon(0x8e6cc4), roxo2 = toon(0xb197fc);
+  for (let i = 0; i < 14; i++) {
+    const h = 0.6 + rnd() * 0.35;
+    const x = (rnd() - 0.5) * 1.2, z = (rnd() - 0.5) * 0.6;
+    const haste = malha(new THREE.CylinderGeometry(0.012, 0.015, h, 4), verde, x, h / 2, z);
+    g.add(haste);
+    const espiga = malha(new THREE.CapsuleGeometry(0.035, 0.2, 3, 6), i % 2 ? roxo : roxo2, x, h + 0.1, z);
+    g.add(espiga);
+  }
+  const moita = malha(geoBola, verde, 0, 0.12, 0);
+  moita.scale.set(0.7, 0.2, 0.4);
+  g.add(moita);
   return g;
 }
 
@@ -1437,31 +1701,19 @@ function girassol(rnd) {
   cabeca.position.set(0, h, 0.05);
   cabeca.rotation.x = 0.25;
   g.add(cabeca);
-  const amarelo = toon(0xffc300);
-  for (let i = 0; i < 14; i++) {
-    const a = (i / 14) * Math.PI * 2;
-    const p = malha(new THREE.SphereGeometry(0.2, 8, 6), amarelo, Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0);
-    p.scale.set(1.5, 0.55, 0.25);
-    p.rotation.z = a;
-    cabeca.add(p);
+  for (const [n, r, cor] of [[16, 0.44, 0xffc300], [12, 0.36, 0xffb000]]) {
+    const amarelo = toon(cor);
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + r;
+      const p = malha(new THREE.SphereGeometry(0.2, 8, 6), amarelo, Math.cos(a) * r, Math.sin(a) * r, r === 0.44 ? 0 : 0.02);
+      p.scale.set(1.5, 0.5, 0.22);
+      p.rotation.z = a;
+      cabeca.add(p);
+    }
   }
-  const miolo = malha(new THREE.CylinderGeometry(0.32, 0.32, 0.14, 18), toon(0x6f4518), 0, 0, 0.03);
+  const miolo = malha(new THREE.CylinderGeometry(0.3, 0.3, 0.14, 18), toon(0x6f4518), 0, 0, 0.05);
   miolo.rotation.x = Math.PI / 2;
   cabeca.add(miolo);
-  return g;
-}
-
-function roseira(rnd) {
-  const g = arbusto(rnd, 0x2d6a4f, false);
-  g.scale.setScalar(1.4);
-  const cores = [0xe63950, 0xff8fab, 0xffffff, 0xffb703];
-  const cor = cores[Math.floor(rnd() * cores.length)];
-  for (let i = 0; i < 6; i++) {
-    const f = criarFlor(cor);
-    f.scale.setScalar(0.7);
-    f.position.set((rnd() - 0.5) * 0.9, 0.55 + rnd() * 0.25, (rnd() - 0.5) * 0.9);
-    g.add(f);
-  }
   return g;
 }
 
@@ -1473,8 +1725,11 @@ function regador() {
   bico.rotation.z = -0.9;
   g.add(bico);
   g.add(malha(new THREE.ConeGeometry(0.1, 0.12, 10), lata, 0.82, 0.8, 0));
-  const alca = malha(new THREE.TorusGeometry(0.25, 0.04, 6, 14, Math.PI), lata, -0.05, 0.72, 0);
-  g.add(alca);
+  g.add(malha(new THREE.TorusGeometry(0.25, 0.04, 6, 14, Math.PI), lata, -0.05, 0.72, 0));
+  const flores = moitaTulipas(aleatorio(5));
+  flores.scale.setScalar(0.5);
+  flores.position.set(-0.7, 0, 0.3);
+  g.add(flores);
   return g;
 }
 
@@ -1482,15 +1737,15 @@ function borboleta(rnd) {
   const g = new THREE.Group();
   const b = new THREE.Group();
   g.add(b);
-  const cor = [0xff8fab, 0xb8a1ff, 0x4cc9f0, 0xffd166][Math.floor(rnd() * 4)];
+  const cor = [0xff8fab, 0xb8a1ff, 0x4cc9f0, 0xffd166, 0xf77f00][Math.floor(rnd() * 5)];
   const asas = [];
   for (const lado of [-1, 1]) {
     const pivo = new THREE.Group();
     const asa = malha(new THREE.CircleGeometry(0.22, 12), toon(cor, { side: THREE.DoubleSide }), lado * 0.18, 0.05, 0);
     asa.scale.y = 1.2;
     pivo.add(asa);
-    const asaB = malha(new THREE.CircleGeometry(0.14, 10), toon(cor, { side: THREE.DoubleSide }), lado * 0.12, -0.17, 0);
-    pivo.add(asaB);
+    pivo.add(malha(new THREE.CircleGeometry(0.14, 10), toon(cor, { side: THREE.DoubleSide }), lado * 0.12, -0.17, 0));
+    pivo.add(malha(new THREE.CircleGeometry(0.06, 8), toon(0xffffff, { side: THREE.DoubleSide }), lado * 0.2, 0.08, 0.002));
     b.add(pivo);
     asas.push(pivo);
   }
@@ -1505,22 +1760,29 @@ function borboleta(rnd) {
   return g;
 }
 
-function arcoRosas() {
+// Arco de rosas por cima do caminho, com folhagem e rosas de verdade.
+function arcoRosas(rnd) {
   const g = new THREE.Group();
-  const verde = toon(0x2d6a4f);
-  const arco = malha(new THREE.TorusGeometry(2.2, 0.12, 8, 28, Math.PI), verde, 0, 0, 0);
-  g.add(arco);
-  for (const lado of [-1, 1]) g.add(malha(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 8), verde, lado * 2.2, -0.6, 0));
-  for (let i = 0; i <= 12; i++) {
-    const a = (i / 12) * Math.PI;
-    const f = criarFlor([0xe63950, 0xff8fab, 0xffffff][i % 3]);
-    f.scale.setScalar(0.8);
-    f.position.set(Math.cos(a) * 2.2, Math.sin(a) * 2.2, 0.12);
-    g.add(f);
+  const verde = toon(0x2d6a4f), verde2 = toon(0x40916c);
+  g.add(malha(new THREE.TorusGeometry(2.2, 0.1, 8, 28, Math.PI), toon(0xf1e3d3)));
+  for (const lado of [-1, 1]) g.add(malha(new THREE.CylinderGeometry(0.1, 0.1, 1.2, 8), toon(0xf1e3d3), lado * 2.2, -0.6, 0));
+  const cores = [0xe63950, 0xff8fab, 0xffffff, 0xffb3c6];
+  for (let i = 0; i <= 22; i++) {
+    const a = (i / 22) * Math.PI;
+    const x = Math.cos(a) * 2.2, y = Math.sin(a) * 2.2;
+    const folha = malha(geoBola, i % 2 ? verde : verde2, x, y, 0);
+    folha.scale.setScalar(0.24);
+    g.add(folha);
+    if (i % 2 === 0) {
+      const r = rosa(cores[Math.floor(rnd() * cores.length)], 1.5);
+      r.position.set(x * 1.02, y * 1.02, 0.18);
+      r.rotation.x = Math.PI / 2;
+      g.add(r);
+    }
   }
   g.position.y = 1.2;
-  const r = new THREE.Group(); r.add(g);
-  return r;
+  const raiz = new THREE.Group(); raiz.add(g);
+  return raiz;
 }
 
 TEMAS.jardim = {
@@ -1532,20 +1794,34 @@ TEMAS.jardim = {
   flor: 0xe63950, musica: 'jardim',
   enfeite(rnd, dist) {
     const r = rnd();
-    if (r < 0.22) return tulipa(rnd, [0xff4d6d, 0xffd166, 0xff8fab, 0xb8a1ff, 0xffffff][Math.floor(rnd() * 5)]);
-    if (r < 0.38) return girassol(rnd);
-    if (r < 0.56) return roseira(rnd);
-    if (r < 0.64) return borboleta(rnd);
-    if (r < 0.7 && dist > 1.5) return regador();
-    if (r < 0.76 && dist < 4) return criarPessoa(rnd, { roupa: [0xff8fab, 0xffd166, 0x95d5b2][Math.floor(rnd() * 3)] });
-    if (r < 0.86) return arvoreRedonda(rnd, [0xffafcc, 0xffc8dd, 0xffe5ec]);
-    return arbusto(rnd, 0x52b788, true);
+    // perto do caminho: flores baixas (não tapam a câmera); mais longe: árvores floridas
+    if (dist > 3.2 && r < 0.42) return arvoreJardim(rnd, 1 + Math.min(1, (dist - 3) / 6) * 0.5);
+    if (r < 0.14) return roseira(rnd);
+    if (r < 0.28) return moitaTulipas(rnd);
+    if (r < 0.38 && dist > 1.6) return canteiroTulipas(rnd);
+    if (r < 0.48) return hortensia(rnd);
+    if (r < 0.57) return margaridas(rnd);
+    if (r < 0.65) return lavanda(rnd);
+    if (r < 0.73 && dist > 2) return girassol(rnd);
+    if (r < 0.8) return borboleta(rnd);
+    if (r < 0.84 && dist > 1.5) return regador();
+    if (r < 0.88 && dist < 4) return criarPessoa(rnd, { roupa: [0xff8fab, 0xffd166, 0x95d5b2][Math.floor(rnd() * 3)] });
+    return roseira(rnd);
   },
   beirada: null,
   fundo(raiz, zMin, zMax, rnd) {
     morros(raiz, zMin, zMax, rnd, [0x95d5b2, 0xb7e4c7, 0x74c69d]);
     nuvens(raiz, zMin, zMax, rnd);
-    for (let z = zMax - 12; z > zMin; z -= 45) { const a = arcoRosas(); a.position.set(0, 0, z); a.scale.setScalar(1.9); raiz.add(a); }
+    // árvores floridas grandes ao longe, colorindo os morros
+    for (let z = zMax; z > zMin - 50; z -= 9) {
+      for (const lado of [-1, 1]) {
+        const a = arvoreFlorida(rnd, ['ipeAmarelo', 'ipeRosa', 'ipeRoxo', 'cerejeira', 'ipeBranco'][Math.floor(rnd() * 5)], 2.2 + rnd() * 1.2);
+        a.g.position.set(lado * (21 + rnd() * 6), -0.5, z - rnd() * 5);
+        a.g.rotation.y = rnd() * Math.PI;
+        raiz.add(a.g);
+      }
+    }
+    for (let z = zMax - 12; z > zMin; z -= 45) { const a = arcoRosas(rnd); a.position.set(0, 0, z); a.scale.setScalar(1.9); raiz.add(a); }
   },
 };
 

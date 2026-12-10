@@ -145,7 +145,7 @@ export function compactar(objeto) {
     const geo = m.geometry;
     if (!geo.attributes.normal || !geo.attributes.uv) return;
     const g = new THREE.BufferGeometry();
-    for (const nome of ['position', 'normal', 'uv']) g.setAttribute(nome, geo.attributes[nome]);
+    for (const nome of ['position', 'normal', 'uv']) g.setAttribute(nome, geo.attributes[nome].clone()); // cópia: o molde pode ser usado por várias peças
     g.setIndex(geo.index ?? [...Array(geo.attributes.position.count).keys()]);
     g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inversa, m.matrixWorld));
     if (!grupos.has(m.material)) grupos.set(m.material, { geos: [], sombra: m.castShadow });

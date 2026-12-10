@@ -87,7 +87,7 @@ export class Mundo {
         const geo = m.geometry;
         if (!geo.attributes.position || !geo.attributes.normal || !geo.attributes.uv) return;
         const g = new THREE.BufferGeometry();
-        for (const nome of ['position', 'normal', 'uv']) g.setAttribute(nome, geo.attributes[nome]);
+        for (const nome of ['position', 'normal', 'uv']) g.setAttribute(nome, geo.attributes[nome].clone()); // cópia: o molde pode ser usado por várias peças
         g.setIndex(geo.index ?? [...Array(geo.attributes.position.count).keys()]);
         g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inversa, m.matrixWorld));
         const chave = m.material.uuid + (m.castShadow ? 's' : '');
