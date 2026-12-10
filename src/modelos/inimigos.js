@@ -282,3 +282,90 @@ export function criarFumaca() {
 }
 
 export { brilho };
+
+// ---------- Bichinhos das fases novas ----------
+
+// Formiguinha gulosa (fase dos Dindins): vem atrás do doce! Carrega um pedacinho de dindin.
+export function criarFormiga() {
+  const g = new THREE.Group();
+  const corpo = new THREE.Group();
+  g.add(corpo);
+  const cor = toon(0x7a1f1f);
+  const traseiro = malha(new THREE.SphereGeometry(0.24, 14, 10), cor, 0, 0.32, -0.3);
+  traseiro.scale.set(0.9, 0.85, 1.2);
+  corpo.add(traseiro);
+  corpo.add(malha(new THREE.SphereGeometry(0.13, 10, 8), cor, 0, 0.3, -0.02));
+  const cabeca = malha(new THREE.SphereGeometry(0.22, 14, 10), cor, 0, 0.42, 0.22);
+  corpo.add(cabeca);
+  olhosBravos(corpo, 0, 0.47, 0.4, 0.9);
+  for (const lado of [-1, 1]) {
+    const antena = malha(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 5), toon(0x3a0d0d), lado * 0.09, 0.72, 0.26);
+    antena.rotation.z = -lado * 0.4;
+    antena.rotation.x = 0.3;
+    corpo.add(antena);
+    corpo.add(malha(new THREE.SphereGeometry(0.035, 6, 5), toon(0x3a0d0d), lado * 0.16, 0.86, 0.3));
+  }
+  // pedacinho de dindin rosa nas costas
+  const doce = malha(new THREE.CapsuleGeometry(0.08, 0.22, 4, 8), toon(0xff8fab), 0, 0.6, -0.1);
+  doce.rotation.z = Math.PI / 2;
+  corpo.add(doce);
+  const pernas = [];
+  for (const lado of [-1, 1]) for (const z of [-0.18, 0, 0.18]) {
+    const perna = malha(new THREE.CylinderGeometry(0.022, 0.022, 0.26, 5), toon(0x3a0d0d), lado * 0.16, 0.12, z);
+    perna.rotation.z = lado * 1.0;
+    g.add(perna);
+    pernas.push(perna);
+  }
+  contornar(g, 0.012);
+  g.userData = { corpo, pernas, tipo: 'formiga' };
+  return g;
+}
+
+export function animarFormiga(m, t) {
+  const { corpo, pernas } = m.userData;
+  corpo.position.y = Math.abs(Math.sin(t * 14)) * 0.03;
+  pernas.forEach((p, i) => { p.rotation.x = Math.sin(t * 14 + i * 1.7) * 0.5; });
+}
+
+// Abelha brava (Jardim das Flores): voa de um lado para o outro. Dá para pular em cima.
+export function criarAbelha() {
+  const g = new THREE.Group();
+  const corpo = new THREE.Group();
+  corpo.position.y = 0.55;
+  g.add(corpo);
+  const listras = textura(64, (c, w, h) => {
+    c.fillStyle = '#ffc300'; c.fillRect(0, 0, w, h);
+    c.fillStyle = '#2b2118';
+    for (let y = 14; y < h - 8; y += 16) c.fillRect(0, y, w, 8);
+  }, { suave: true });
+  listras.wrapS = THREE.RepeatWrapping;
+  const barriga = malha(new THREE.SphereGeometry(0.3, 16, 12), toon(0xffffff, { map: listras }));
+  barriga.rotation.x = Math.PI / 2;
+  barriga.scale.set(1, 1.25, 1);
+  corpo.add(barriga);
+  const ferrao = malha(new THREE.ConeGeometry(0.06, 0.18, 8), toon(0x2b2118), 0, -0.02, -0.42);
+  ferrao.rotation.x = -Math.PI / 2;
+  corpo.add(ferrao);
+  olhosBravos(corpo, 0, 0.06, 0.3, 1);
+  const asas = [];
+  for (const lado of [-1, 1]) {
+    const pivo = new THREE.Group();
+    pivo.position.set(lado * 0.08, 0.22, -0.05);
+    const asa = malha(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshToonMaterial({ color: 0xe0fbfc, transparent: true, opacity: 0.75 }), lado * 0.18, 0.1, 0);
+    asa.scale.set(1, 0.25, 0.6);
+    asa.userData.semContorno = true;
+    pivo.add(asa);
+    corpo.add(pivo);
+    asas.push(pivo);
+  }
+  contornar(g, 0.012);
+  g.userData = { corpo, asas, tipo: 'abelha' };
+  return g;
+}
+
+export function animarAbelha(m, t) {
+  const { corpo, asas } = m.userData;
+  asas[0].rotation.z = Math.sin(t * 40) * 0.6;
+  asas[1].rotation.z = -Math.sin(t * 40) * 0.6;
+  corpo.position.y = 0.55 + Math.sin(t * 5) * 0.12;
+}

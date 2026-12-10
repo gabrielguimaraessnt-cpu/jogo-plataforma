@@ -50,6 +50,8 @@ const TRILHAS = {
   rodizio:   { bpm: 116, raiz: 62, escala: PENTA, acordes: [0, 3, 0, 4], estilo: 'funkpop', lead: 'triangle', semente: 5 , arquivo: 'assets/musicas/rodizio.mp3' },
   fitdance:  { bpm: 128, raiz: 57, escala: MENOR, acordes: [0, 5, 2, 6], estilo: 'eletronica', lead: 'sawtooth', semente: 6 , arquivo: 'assets/musicas/fitdance.mp3' },
   loja:      { bpm: 132, raiz: 52, escala: MENOR, acordes: [0, 0, 5, 4], estilo: 'tensa', lead: 'square', semente: 7 , arquivo: 'assets/musicas/loja.mp3' },
+  dindin:    { bpm: 118, raiz: 62, escala: MAIOR, acordes: [0, 5, 3, 4], estilo: 'funkpop', lead: 'triangle', semente: 14 },
+  jardim:    { bpm: 104, raiz: 65, escala: MAIOR, acordes: [0, 3, 4, 3], estilo: 'suave', lead: 'sine', semente: 16 },
   ferias:    { bpm: 112, raiz: 60, escala: PENTA, acordes: [0, 3, 4, 0], estilo: 'house', lead: 'triangle', semente: 12 },
   casamento: { bpm: 100, raiz: 60, escala: MAIOR, acordes: [0, 4, 3, 4, 0, 4, 3, 0], estilo: 'suave', lead: 'triangle', notas: MARCHA_NUPCIAL, dobra: 12, semente: 8 },
   // Cena do altar: a mesma marcha, devagar e emocionante.

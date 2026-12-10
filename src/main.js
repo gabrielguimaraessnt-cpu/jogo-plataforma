@@ -505,7 +505,7 @@ function montarMapa() {
         const recorde = progresso.pontos?.[f.numero];
         const extras = [recorde ? '⭐ ' + recorde.toLocaleString('pt-BR') : '', melhor ? '⏱ ' + formatarTempo(melhor) : '', progresso.aliancas[f.numero] ? '💍' : '', progresso.todasCaixas[f.numero] ? '🎁' : ''].filter(Boolean).join(' ');
         return `<button class="fase-botao ${trancada ? 'trancada' : ''}" data-fase="${i}" ${trancada ? 'disabled' : ''}>
-          ${trancada ? '🔒' : f.numero + '.'} ${f.nome}<small>${trancada ? 'Termine a anterior' : extras || f.descricao}</small></button>`;
+          ${trancada ? '🔒' : (i + 1) + '.'} ${f.nome}<small>${trancada ? 'Termine a anterior' : extras || f.descricao}</small></button>`;
       }).join('')}
     </div>`).join('');
   const total = Object.keys(progresso.aliancas).length;
@@ -535,7 +535,7 @@ $('lista-roupas').addEventListener('click', (e) => {
   montarRoupas();
 });
 
-$('recordes-fase').innerHTML = FASES.map((f) => `<option value="${f.numero}">${f.numero}. ${f.nome}</option>`).join('');
+$('recordes-fase').innerHTML = FASES.map((f) => `<option value="${f.numero}">${f.ordem}. ${f.nome}</option>`).join('');
 $('recordes-fase').addEventListener('change', () => mostrarRecordes($('lista-recordes-menu'), +$('recordes-fase').value));
 
 document.addEventListener('click', (e) => {

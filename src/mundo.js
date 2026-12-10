@@ -5,7 +5,7 @@ import { TEMAS, bloco, materiaisTema, materiaisDe, placaFase } from './temas.js'
 import { criarCaixa, criarFlor, criarAlianca, criarPudim, criarChegada, criarPinheiro } from './modelos/itens.js';
 import { criarNoivo } from './modelos/noivo.js';
 import { criarGabi } from './modelos/gabi.js';
-import { criarMaquininha, animarMaquininha, criarCarretel, criarGoiaba, criarGoiabeira, criarFumaca, criarGnomo, animarGnomo, criarDJ, animarDJ, criarNotaProjetil, criarReiGnomo, criarBolaNeve } from './modelos/inimigos.js';
+import { criarMaquininha, animarMaquininha, criarCarretel, criarGoiaba, criarGoiabeira, criarFumaca, criarGnomo, animarGnomo, criarDJ, animarDJ, criarNotaProjetil, criarReiGnomo, criarBolaNeve, criarFormiga, animarFormiga, criarAbelha, animarAbelha } from './modelos/inimigos.js';
 import { toon, aleatorio } from './estilo3d.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { som } from './som.js';
@@ -303,7 +303,8 @@ export class Mundo {
   montarInimigos() {
     for (const dado of this.fase.inimigos ?? []) {
       const malha = dado.tipo === 'goiaba' ? criarGoiaba() : dado.tipo === 'carretel' ? criarCarretel()
-        : dado.tipo === 'gnomo' ? criarGnomo() : criarMaquininha();
+        : dado.tipo === 'gnomo' ? criarGnomo() : dado.tipo === 'formiga' ? criarFormiga()
+        : dado.tipo === 'abelha' ? criarAbelha() : criarMaquininha();
       this.raiz.add(malha);
       const de = new THREE.Vector3(...dado.de), ate = new THREE.Vector3(...dado.ate);
       this.inimigos.push({ tipo: dado.tipo, malha, de, ate, vel: (dado.vel ?? 2) * (this.dificuldade?.velInimigo ?? 1), pulo: dado.pulo ?? 0, dist: de.distanceTo(ate),
@@ -650,6 +651,8 @@ export class Mundo {
       if (ini.tipo === 'maquininha') animarMaquininha(ini.malha, t);
       if (ini.tipo === 'carretel') ini.malha.userData.rolo.rotation.x += dt * ini.vel * 3 * (ida ? 1 : -1);
       if (ini.tipo === 'gnomo') animarGnomo(ini.malha, t + ini.t * 5);
+      if (ini.tipo === 'formiga') animarFormiga(ini.malha, t + ini.t * 5);
+      if (ini.tipo === 'abelha') animarAbelha(ini.malha, t + ini.t * 3);
       if (ini.tipo === 'goiaba') ini.malha.userData.fruta.scale.y = 0.95 + Math.sin(t * 6 + ini.t) * 0.05;
 
       if (jogador.morto) continue;

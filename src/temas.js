@@ -1181,6 +1181,374 @@ TEMAS.ferias = {
   },
 };
 
+// ---------- Mundo dos Dindins (Dindin Bom Te Ver) ----------
+// Saquinhos de dindin com estampa de ondinhas azul e rosa, caixas de isopor com o selo redondo,
+// presentes com laço dourado e balas baianas. Tons pastel, do azulzinho ao rosa.
+const SABORES = [
+  { cor: '#ff8fab', nome: 'morango' }, { cor: '#7f4f24', nome: 'chocolate' }, { cor: '#ffd23f', nome: 'maracujá' },
+  { cor: '#fffaf0', nome: 'coco' }, { cor: '#d68c45', nome: 'bala baiana' }, { cor: '#9d4edd', nome: 'açaí' },
+  { cor: '#f7e1b5', nome: 'ninho' }, { cor: '#95d5b2', nome: 'limão' },
+];
+
+pintores.ondinhas = (g, w, h) => {
+  const grad = g.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, '#bde0fe'); grad.addColorStop(1, '#ffc8dd');
+  g.fillStyle = grad; g.fillRect(0, 0, w, h);
+  g.lineWidth = 2;
+  for (let y = 4; y < h; y += 10) {
+    g.strokeStyle = (y / 10) % 2 < 1 ? 'rgba(122,169,230,0.6)' : 'rgba(240,128,170,0.6)';
+    g.beginPath();
+    for (let x = 0; x <= w; x += 2) g.lineTo(x, y + Math.sin((x / w) * Math.PI * 4) * 2.5);
+    g.stroke();
+  }
+};
+pintores.isopor = (g, w, h) => {
+  g.fillStyle = '#fbfbf7'; g.fillRect(0, 0, w, h);
+  salpicar(g, w, h, 220, ['#efefe6', '#f4f4ec', '#e6e6dc'], 3, aleatorio(41));
+};
+pintores.isoporLado = (g, w, h) => {
+  pintores.isopor(g, w, h);
+  const grad = g.createLinearGradient(0, 0, w, 0);
+  grad.addColorStop(0, '#a9d6f5'); grad.addColorStop(1, '#f7b6cf');
+  g.fillStyle = grad; g.fillRect(0, 0, w, 8);
+};
+
+let texSelo;
+function seloBomTeVer() {
+  if (!texSelo) texSelo = textura(256, (c, w, h) => {
+    const grad = c.createLinearGradient(0, 0, w, h);
+    grad.addColorStop(0, '#a9d6f5'); grad.addColorStop(1, '#f7b6cf');
+    c.fillStyle = grad; c.fillRect(0, 0, w, h);
+    // selo redondo recortadinho
+    c.fillStyle = '#ffffff';
+    c.beginPath();
+    for (let i = 0; i <= 64; i++) { const a = (i / 64) * Math.PI * 2, r = i % 2 ? 100 : 108; c.lineTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); }
+    c.fill();
+    c.strokeStyle = '#d8b4e2'; c.lineWidth = 4; c.beginPath(); c.arc(w / 2, h / 2, 90, 0, Math.PI * 2); c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.fillStyle = '#6c8ebf'; c.font = '600 24px "Baloo 2","Trebuchet MS",sans-serif'; c.fillText('dindin', w / 2, h / 2 - 48);
+    c.fillStyle = '#5b8fd9'; c.font = '800 40px "Baloo 2","Trebuchet MS",sans-serif'; c.fillText('BOM TE VER', w / 2, h / 2 - 8);
+    c.fillStyle = '#7d8597'; c.font = '600 22px "Baloo 2","Trebuchet MS",sans-serif'; c.fillText('gourmet', w / 2, h / 2 + 24);
+    c.fillStyle = '#5b8fd9'; c.fillRect(w / 2 - 80, h / 2 + 42, 160, 26);
+    c.fillStyle = '#ffffff'; c.font = '700 17px "Baloo 2","Trebuchet MS",sans-serif'; c.fillText('#UmHINOdeDindin', w / 2, h / 2 + 56);
+  }, { suave: true });
+  return texSelo;
+}
+
+let texPlastico;
+function plasticoOndinhas() {
+  if (!texPlastico) {
+    texPlastico = textura(128, (c, w, h) => {
+      c.clearRect(0, 0, w, h);
+      c.lineWidth = 3;
+      for (let y = 6; y < h; y += 14) {
+        c.strokeStyle = (y / 14) % 2 < 1 ? 'rgba(122,169,230,0.85)' : 'rgba(240,128,170,0.85)';
+        c.beginPath();
+        for (let x = 0; x <= w; x += 2) c.lineTo(x, y + Math.sin((x / w) * Math.PI * 6) * 3);
+        c.stroke();
+      }
+    }, { repetir: true, suave: true });
+    texPlastico.repeat.set(2, 1);
+  }
+  return texPlastico;
+}
+
+// Um dindin: o sacolé de sabor dentro do saquinho com ondinhas, nó torcido na ponta e o seloznho.
+export function criarDindin(sabor = SABORES[0], tamanho = 1) {
+  const g = new THREE.Group();
+  const cor = new THREE.Color(sabor.cor);
+  const recheio = malha(new THREE.CapsuleGeometry(0.15, 0.7, 6, 14), toon(cor.getHex()), 0, 0.52, 0);
+  g.add(recheio);
+  // pedacinhos / calda por dentro
+  for (let i = 0; i < 5; i++) {
+    const p = malha(new THREE.SphereGeometry(0.035, 6, 5), toon(cor.clone().multiplyScalar(0.7).getHex()), Math.sin(i * 2.4) * 0.11, 0.28 + i * 0.12, Math.cos(i * 2.4) * 0.11);
+    p.userData.semContorno = true;
+    g.add(p);
+  }
+  // saquinho: parte de cima com estampa de ondinhas (transparente embaixo)
+  const saco = new THREE.Mesh(new THREE.CylinderGeometry(0.175, 0.175, 0.42, 18, 1, true),
+    new THREE.MeshToonMaterial({ color: 0xffffff, map: plasticoOndinhas(), transparent: true, side: THREE.DoubleSide, depthWrite: false }));
+  saco.position.y = 0.78;
+  saco.userData.semContorno = true;
+  g.add(saco);
+  const fundoSaco = new THREE.Mesh(new THREE.CapsuleGeometry(0.172, 0.5, 6, 16),
+    new THREE.MeshToonMaterial({ color: 0xffffff, transparent: true, opacity: 0.28, depthWrite: false }));
+  fundoSaco.position.y = 0.5;
+  fundoSaco.userData.semContorno = true;
+  g.add(fundoSaco);
+  // nó torcido
+  g.add(malha(new THREE.ConeGeometry(0.17, 0.2, 14), toon(0xf1f5ff, { transparent: true, opacity: 0.9 }), 0, 1.08, 0));
+  g.add(malha(new THREE.SphereGeometry(0.05, 8, 6), toon(0xf1f5ff), 0, 1.2, 0));
+  const ponta = malha(new THREE.ConeGeometry(0.07, 0.14, 8), toon(0xf1f5ff), 0, 1.3, 0);
+  ponta.rotation.x = Math.PI;
+  g.add(ponta);
+  // selinho redondo na frente
+  const selo = new THREE.Mesh(new THREE.CircleGeometry(0.11, 20), new THREE.MeshBasicMaterial({ map: seloBomTeVer() }));
+  selo.position.set(0, 0.55, 0.178);
+  selo.userData.semContorno = true;
+  g.add(selo);
+  contornar(g, 0.01);
+  g.scale.setScalar(tamanho);
+  return g;
+}
+
+function isopor(rnd) {
+  const g = new THREE.Group();
+  const branco = toon(0xffffff, { map: textura(64, pintores.isopor, { repetir: true }) });
+  g.add(malha(caixaArredondada(1.6, 1.1, 1.1, 0.06), branco, 0, 0.55, 0));
+  g.add(malha(caixaArredondada(1.7, 0.18, 1.2, 0.06), branco, 0, 1.19, 0));
+  const rotulo = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), new THREE.MeshLambertMaterial({ map: seloBomTeVer() }));
+  rotulo.position.set(0, 0.6, 0.56);
+  rotulo.userData.semContorno = true;
+  g.add(rotulo);
+  // dindins saindo pela tampa
+  for (let i = 0; i < 3; i++) {
+    const d = criarDindin(SABORES[Math.floor(rnd() * SABORES.length)], 0.55);
+    d.position.set(-0.4 + i * 0.4, 1.15, -0.1);
+    d.rotation.z = (i - 1) * 0.5;
+    g.add(d);
+  }
+  contornar(g, 0.012);
+  return g;
+}
+
+function presenteLaco(rnd) {
+  const g = new THREE.Group();
+  const s = 0.8 + rnd() * 0.6;
+  g.add(malha(caixaArredondada(s, s * 0.8, s, 0.05), toon(0xfdfdfd), 0, s * 0.4, 0));
+  const ouro = toon(0xe9b949, { emissive: 0x6b4c00, emissiveIntensity: 0.35 });
+  g.add(malha(new THREE.BoxGeometry(s + 0.02, s * 0.8 + 0.02, 0.1), ouro, 0, s * 0.4, 0));
+  g.add(malha(new THREE.BoxGeometry(0.1, s * 0.8 + 0.02, s + 0.02), ouro, 0, s * 0.4, 0));
+  for (const lado of [-1, 1]) {
+    const laco = malha(new THREE.TorusGeometry(0.16, 0.05, 6, 14), ouro, lado * 0.14, s * 0.8 + 0.12, 0);
+    laco.rotation.y = Math.PI / 2;
+    laco.rotation.z = lado * 0.5;
+    g.add(laco);
+    for (let k = 0; k < 2; k++) {
+      const fita = malha(new THREE.TorusGeometry(0.12, 0.018, 4, 10, Math.PI * 1.4), ouro, lado * (0.18 + k * 0.08), s * 0.8 - 0.02, 0.1 - k * 0.2);
+      fita.rotation.set(0.4, lado * 0.8, 0);
+      g.add(fita);
+    }
+  }
+  g.add(malha(new THREE.SphereGeometry(0.08, 8, 6), ouro, 0, s * 0.8 + 0.1, 0));
+  return g;
+}
+
+function balaBaiana(rnd) {
+  const g = new THREE.Group();
+  const papel = toon([0xff8fab, 0xa9d6f5, 0xffd166, 0xb8a1ff][Math.floor(rnd() * 4)]);
+  const bala = malha(new THREE.SphereGeometry(0.4, 14, 10), toon(0xfff1d6), 0, 0.4, 0);
+  bala.scale.set(1.3, 0.9, 0.9);
+  g.add(bala);
+  const embrulho = malha(new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, 0.35, Math.PI - 0.7), papel, 0, 0.4, 0);
+  embrulho.rotation.z = Math.PI / 2;
+  embrulho.scale.set(0.95, 1.32, 0.95);
+  g.add(embrulho);
+  for (const lado of [-1, 1]) {
+    const ponta = malha(new THREE.ConeGeometry(0.22, 0.35, 8), papel, lado * 0.72, 0.4, 0);
+    ponta.rotation.z = lado * Math.PI / 2;
+    g.add(ponta);
+  }
+  g.rotation.y = rnd() * Math.PI;
+  return g;
+}
+
+function potaoCalda() {
+  const g = new THREE.Group();
+  g.add(malha(new THREE.CylinderGeometry(0.45, 0.45, 0.9, 18), new THREE.MeshToonMaterial({ color: 0xffffff, transparent: true, opacity: 0.45 }), 0, 0.45, 0));
+  g.add(malha(new THREE.CylinderGeometry(0.42, 0.42, 0.7, 18), toon(0xc8873a), 0, 0.37, 0));
+  g.add(malha(new THREE.CylinderGeometry(0.48, 0.48, 0.16, 18), toon(0xf7b6cf), 0, 0.97, 0));
+  const etiqueta = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.3), new THREE.MeshLambertMaterial({ map: texturaTexto(['Calda de', 'bala baiana'], { largura: 256, altura: 128, fundo: '#fff7ee', cor: '#a0522d', fonte: 'bold 40px "Baloo 2", sans-serif' }) }));
+  etiqueta.position.set(0, 0.5, 0.455);
+  etiqueta.userData.semContorno = true;
+  g.add(etiqueta);
+  return g;
+}
+
+function dindinGigante(rnd) {
+  const d = criarDindin(SABORES[Math.floor(rnd() * SABORES.length)], 2.2 + rnd() * 1.6);
+  d.rotation.z = (rnd() - 0.5) * 0.3;
+  const g = new THREE.Group(); g.add(d);
+  return g;
+}
+
+TEMAS.dindin = {
+  mundo: 'Hobbies',
+  ceu: 0xbfe3ff, neblina: [0xf2dcf0, 35, 115],
+  luz: { ceu: 0xffffff, chao: 0xe5b3d0, forca: 1.4, sol: 0xfff4f8, forcaSol: 2.2 },
+  chao: ['isoporLado', 'ondinhas'], margem: ['isoporLado', 'isopor'], plataforma: ['isoporLado', 'isopor'],
+  baixo: { cor: 0xf7b6cf, opacidade: 0.92 },
+  flor: 0xff6fa5, musica: 'dindin',
+  enfeite(rnd, dist) {
+    const r = rnd();
+    if (r < 0.3) return dindinGigante(rnd);
+    if (r < 0.45 && dist > 1.5) return isopor(rnd);
+    if (r < 0.58) return presenteLaco(rnd);
+    if (r < 0.7) return balaBaiana(rnd);
+    if (r < 0.78 && dist > 2) return potaoCalda();
+    if (r < 0.86 && dist < 5) return criarPessoa(rnd, { roupa: [0xf7b6cf, 0xa9d6f5, 0xffd166][Math.floor(rnd() * 3)] });
+    return arvoreRedonda(rnd, [0xffc8dd, 0xbde0fe, 0xcdb4db]);
+  },
+  beirada: null,
+  fundo(raiz, zMin, zMax, rnd) {
+    morros(raiz, zMin, zMax, rnd, [0xbde0fe, 0xffc8dd, 0xcdb4db, 0xa2d2ff], -7);
+    nuvens(raiz, zMin, zMax, rnd, 0xffe5ec);
+    // dindins gigantes lá no horizonte, como prédios
+    for (let z = zMax - 20; z > zMin - 30; z -= 26) {
+      for (const lado of [-1, 1]) {
+        const d = criarDindin(SABORES[Math.floor(rnd() * SABORES.length)], 9 + rnd() * 6);
+        d.position.set(lado * (30 + rnd() * 10), -2, z - rnd() * 8);
+        d.rotation.z = lado * 0.12;
+        raiz.add(d);
+      }
+    }
+  },
+};
+
+// ---------- Jardim das Flores ----------
+function tulipa(rnd, cor) {
+  const g = new THREE.Group();
+  const h = 1.2 + rnd() * 1.6;
+  g.add(malha(new THREE.CylinderGeometry(0.05, 0.07, h, 6), toon(0x2d6a4f), 0, h / 2, 0));
+  const folha = malha(new THREE.SphereGeometry(0.3, 8, 6), toon(0x40916c), 0.12, h * 0.3, 0);
+  folha.scale.set(0.35, 1.4, 0.15);
+  folha.rotation.z = -0.4;
+  g.add(folha);
+  const c = toon(cor);
+  for (let i = 0; i < 3; i++) {
+    const p = malha(new THREE.SphereGeometry(0.24, 10, 8), c, Math.cos(i * 2.1) * 0.09, h + 0.18, Math.sin(i * 2.1) * 0.09);
+    p.scale.set(0.75, 1.3, 0.75);
+    g.add(p);
+  }
+  return g;
+}
+
+function girassol(rnd) {
+  const g = new THREE.Group();
+  const h = 2.2 + rnd() * 1.8;
+  g.add(malha(new THREE.CylinderGeometry(0.07, 0.1, h, 6), toon(0x52b788), 0, h / 2, 0));
+  for (const lado of [-1, 1]) {
+    const f = malha(new THREE.SphereGeometry(0.35, 8, 6), toon(0x40916c), lado * 0.25, h * 0.45, 0);
+    f.scale.set(1.4, 0.18, 0.7);
+    f.rotation.z = lado * 0.4;
+    g.add(f);
+  }
+  const cabeca = new THREE.Group();
+  cabeca.position.set(0, h, 0.05);
+  cabeca.rotation.x = 0.25;
+  g.add(cabeca);
+  const amarelo = toon(0xffc300);
+  for (let i = 0; i < 14; i++) {
+    const a = (i / 14) * Math.PI * 2;
+    const p = malha(new THREE.SphereGeometry(0.2, 8, 6), amarelo, Math.cos(a) * 0.42, Math.sin(a) * 0.42, 0);
+    p.scale.set(1.5, 0.55, 0.25);
+    p.rotation.z = a;
+    cabeca.add(p);
+  }
+  const miolo = malha(new THREE.CylinderGeometry(0.32, 0.32, 0.14, 18), toon(0x6f4518), 0, 0, 0.03);
+  miolo.rotation.x = Math.PI / 2;
+  cabeca.add(miolo);
+  return g;
+}
+
+function roseira(rnd) {
+  const g = arbusto(rnd, 0x2d6a4f, false);
+  g.scale.setScalar(1.4);
+  const cores = [0xe63950, 0xff8fab, 0xffffff, 0xffb703];
+  const cor = cores[Math.floor(rnd() * cores.length)];
+  for (let i = 0; i < 6; i++) {
+    const f = criarFlor(cor);
+    f.scale.setScalar(0.7);
+    f.position.set((rnd() - 0.5) * 0.9, 0.55 + rnd() * 0.25, (rnd() - 0.5) * 0.9);
+    g.add(f);
+  }
+  return g;
+}
+
+function regador() {
+  const g = new THREE.Group();
+  const lata = toon(0x48bfe3);
+  g.add(malha(new THREE.CylinderGeometry(0.35, 0.4, 0.7, 16), lata, 0, 0.35, 0));
+  const bico = malha(new THREE.CylinderGeometry(0.04, 0.07, 0.8, 8), lata, 0.5, 0.55, 0);
+  bico.rotation.z = -0.9;
+  g.add(bico);
+  g.add(malha(new THREE.ConeGeometry(0.1, 0.12, 10), lata, 0.82, 0.8, 0));
+  const alca = malha(new THREE.TorusGeometry(0.25, 0.04, 6, 14, Math.PI), lata, -0.05, 0.72, 0);
+  g.add(alca);
+  return g;
+}
+
+function borboleta(rnd) {
+  const g = new THREE.Group();
+  const b = new THREE.Group();
+  g.add(b);
+  const cor = [0xff8fab, 0xb8a1ff, 0x4cc9f0, 0xffd166][Math.floor(rnd() * 4)];
+  const asas = [];
+  for (const lado of [-1, 1]) {
+    const pivo = new THREE.Group();
+    const asa = malha(new THREE.CircleGeometry(0.22, 12), toon(cor, { side: THREE.DoubleSide }), lado * 0.18, 0.05, 0);
+    asa.scale.y = 1.2;
+    pivo.add(asa);
+    const asaB = malha(new THREE.CircleGeometry(0.14, 10), toon(cor, { side: THREE.DoubleSide }), lado * 0.12, -0.17, 0);
+    pivo.add(asaB);
+    b.add(pivo);
+    asas.push(pivo);
+  }
+  b.add(malha(new THREE.CapsuleGeometry(0.035, 0.3, 4, 6), toon(0x3d2817), 0, -0.02, 0));
+  b.rotation.x = -1.1;
+  const f = rnd() * 6, alt = 1.5 + rnd() * 2;
+  g.userData.animar = (t) => {
+    asas[0].rotation.y = Math.sin(t * 14 + f) * 0.9;
+    asas[1].rotation.y = -Math.sin(t * 14 + f) * 0.9;
+    b.position.set(Math.sin(t * 0.7 + f) * 1.2, alt + Math.sin(t * 2 + f) * 0.4, Math.cos(t * 0.5 + f) * 1.2);
+  };
+  return g;
+}
+
+function arcoRosas() {
+  const g = new THREE.Group();
+  const verde = toon(0x2d6a4f);
+  const arco = malha(new THREE.TorusGeometry(2.2, 0.12, 8, 28, Math.PI), verde, 0, 0, 0);
+  g.add(arco);
+  for (const lado of [-1, 1]) g.add(malha(new THREE.CylinderGeometry(0.12, 0.12, 1.2, 8), verde, lado * 2.2, -0.6, 0));
+  for (let i = 0; i <= 12; i++) {
+    const a = (i / 12) * Math.PI;
+    const f = criarFlor([0xe63950, 0xff8fab, 0xffffff][i % 3]);
+    f.scale.setScalar(0.8);
+    f.position.set(Math.cos(a) * 2.2, Math.sin(a) * 2.2, 0.12);
+    g.add(f);
+  }
+  g.position.y = 1.2;
+  const r = new THREE.Group(); r.add(g);
+  return r;
+}
+
+TEMAS.jardim = {
+  mundo: 'Jardim',
+  ceu: 0xa8e6ff, neblina: [0xe0f7e9, 35, 120],
+  luz: { ceu: 0xffffff, chao: 0x6a994e, forca: 1.35, sol: 0xfff4d6, forcaSol: 2.3 },
+  chao: ['terra', 'gramaFlorida'], margem: ['terra', 'gramaFlorida'], plataforma: ['madeiraMesa', 'gramaFlorida'],
+  baixo: { cor: 0x48cae4, opacidade: 0.9 },
+  flor: 0xe63950, musica: 'jardim',
+  enfeite(rnd, dist) {
+    const r = rnd();
+    if (r < 0.22) return tulipa(rnd, [0xff4d6d, 0xffd166, 0xff8fab, 0xb8a1ff, 0xffffff][Math.floor(rnd() * 5)]);
+    if (r < 0.38) return girassol(rnd);
+    if (r < 0.56) return roseira(rnd);
+    if (r < 0.64) return borboleta(rnd);
+    if (r < 0.7 && dist > 1.5) return regador();
+    if (r < 0.76 && dist < 4) return criarPessoa(rnd, { roupa: [0xff8fab, 0xffd166, 0x95d5b2][Math.floor(rnd() * 3)] });
+    if (r < 0.86) return arvoreRedonda(rnd, [0xffafcc, 0xffc8dd, 0xffe5ec]);
+    return arbusto(rnd, 0x52b788, true);
+  },
+  beirada: null,
+  fundo(raiz, zMin, zMax, rnd) {
+    morros(raiz, zMin, zMax, rnd, [0x95d5b2, 0xb7e4c7, 0x74c69d]);
+    nuvens(raiz, zMin, zMax, rnd);
+    for (let z = zMax - 12; z > zMin; z -= 45) { const a = arcoRosas(); a.position.set(0, 0, z); a.scale.setScalar(1.9); raiz.add(a); }
+  },
+};
+
 // ---------- Plaquinhas das fases ----------
 // Placa de madeira arredondada, com a cor do mundo, ícone, texto em duas linhas e florzinhas no pé.
 const ESTILO_PLACA = {
@@ -1193,6 +1561,8 @@ const ESTILO_PLACA = {
   natal:     { madeira: 0x7f2c1b, fundo: '#fffaf5', borda: '#c1121f', texto: '#1b5e3a', flor: 0xd62828, neve: true },
   casamento: { madeira: 0xf1e3d3, fundo: '#fffdf8', borda: '#e9c46a', texto: '#9d174d', flor: 0xffffff },
   ferias:    { madeira: 0xd4a373, fundo: '#fffaf0', borda: '#0096c7', texto: '#005f73', flor: 0xff4d6d },
+  dindin:    { madeira: 0xf7b6cf, fundo: '#ffffff', borda: '#7aa9e6', texto: '#d1477a', flor: 0xa9d6f5 },
+  jardim:    { madeira: 0x6a994e, fundo: '#fffdf5', borda: '#ff8fab', texto: '#2d6a4f', flor: 0xffd166 },
 };
 
 export function placaFase(texto, icone, temaNome) {
